@@ -43,6 +43,10 @@ typedef void (*hosted_avb_wifi_time_callback_t)(
 void hosted_avb_wifi_time_set_callback(hosted_avb_wifi_time_callback_t callback,
                                        void *context);
 
+/* Asks the coprocessor's time engine for a session every cadence_ms, or
+ * for its default with 0 (HOSTED_AVB_MSG_WIFI_TIME_CADENCE). */
+esp_err_t hosted_avb_wifi_time_set_cadence(uint16_t cadence_ms);
+
 #ifdef __cplusplus
 }
 #endif

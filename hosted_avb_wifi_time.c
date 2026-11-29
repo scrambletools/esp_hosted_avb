@@ -279,3 +279,12 @@ void hosted_avb_wifi_time_set_callback(hosted_avb_wifi_time_callback_t callback,
   s_callback_context = context;
   portEXIT_CRITICAL(&s_lock);
 }
+
+esp_err_t hosted_avb_wifi_time_set_cadence(uint16_t cadence_ms) {
+  hosted_avb_wifi_time_cadence_t message = {
+      .version = HOSTED_AVB_WIFI_TIME_CADENCE_VERSION,
+      .cadence_ms = cadence_ms,
+  };
+  return hosted_avb_peer_send(HOSTED_AVB_MSG_WIFI_TIME_CADENCE,
+                              (const uint8_t *)&message, sizeof(message));
+}

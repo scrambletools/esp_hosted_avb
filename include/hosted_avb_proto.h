@@ -30,6 +30,7 @@
 #define HOSTED_AVB_MSG_FTM_ASSOCIATIONS    (HOSTED_AVB_MSG_BASE | 0x0CU)
 #define HOSTED_AVB_MSG_FTM_RESPONDER_STATUS (HOSTED_AVB_MSG_BASE | 0x0DU)
 #define HOSTED_AVB_MSG_BEACON_TIME_STATUS  (HOSTED_AVB_MSG_BASE | 0x0EU)
+#define HOSTED_AVB_MSG_WIFI_TIME_CADENCE   (HOSTED_AVB_MSG_BASE | 0x0FU)
 
 /* Vendor IE constants shared between host marshaller, coprocessor
  * handler, and STA parser.
@@ -194,3 +195,19 @@ typedef struct __attribute__((packed)) {
 } hosted_avb_wifi_time_t;
 
 _Static_assert(sizeof(hosted_avb_wifi_time_t) == 64, "wifi time");
+
+/* Wi-Fi time cadence (host to coprocessor): how often a coprocessor
+ * station's time engine starts an FTM session. A host whose wired link is
+ * the time source asks for a slow standby cadence, which frees the access
+ * point's responder for stations that depend on it, and for the engine's
+ * default again when wired time is lost or it fails over. A coprocessor
+ * without the handler ignores it and keeps its default. */
+#define HOSTED_AVB_WIFI_TIME_CADENCE_VERSION 1
+
+typedef struct __attribute__((packed)) {
+  uint8_t version;
+  uint8_t reserved;
+  uint16_t cadence_ms; /* 0: the engine's default (125 ms) */
+} hosted_avb_wifi_time_cadence_t;
+
+_Static_assert(sizeof(hosted_avb_wifi_time_cadence_t) == 4, "wifi cadence");

@@ -37,6 +37,11 @@ esp_err_t hosted_avb_clock_link_start(void);
 /* Host: the latest edge both chips saw; false before the first. */
 bool hosted_avb_clock_link_latest(hosted_avb_clock_pair_t *pair);
 
+/* Host: microseconds since an edge last paired, -1 before the first. A
+ * pair needs the coprocessor's answer and edge report, so a long silence
+ * means the coprocessor no longer answers the host. */
+int64_t hosted_avb_clock_link_quiet_us(void);
+
 /* Host: the host PTP clock at a coprocessor timer time (its ticks in ns,
  * as hosted_avb_clock_link_coprocessor_read gives them), from a fit over
  * the last edges. False until enough edges have paired, while they are

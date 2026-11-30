@@ -95,6 +95,7 @@ static uint32_t s_host_boot;
 static portMUX_TYPE s_latest_lock = portMUX_INITIALIZER_UNLOCKED;
 static hosted_avb_clock_pair_t s_latest;
 static bool s_have_latest;
+static int64_t s_latest_us; /* esp_timer when s_latest paired */
 static TaskHandle_t s_link_task;
 
 #define FIT_MIN_PAIRS 8
@@ -321,9 +322,11 @@ static void link_task(void *arg) {
       ordered[i] = ring[(ring_next - ring_count + i + FIT_SIZE) % FIT_SIZE];
     fit_pairs(ordered, ring_count, &fit);
     fit.coprocessor_boot = edge.coprocessor_boot;
+    int64_t paired_us = esp_timer_get_time();
     portENTER_CRITICAL(&s_latest_lock);
     s_latest = pair;
     s_have_latest = true;
+    s_latest_us = paired_us;
     s_fit = fit;
     portEXIT_CRITICAL(&s_latest_lock);
   }
@@ -361,6 +364,14 @@ esp_err_t hosted_avb_clock_link_start(void) {
   ESP_LOGI(TAG, "Clock link on GPIO%d, an edge every %d ms", HOST_GPIO,
            CONFIG_HOSTED_AVB_CLOCK_LINK_PERIOD_MS);
   return ESP_OK;
+}
+
+int64_t hosted_avb_clock_link_quiet_us(void) {
+  portENTER_CRITICAL(&s_latest_lock);
+  bool have = s_have_latest;
+  int64_t latest_us = s_latest_us;
+  portEXIT_CRITICAL(&s_latest_lock);
+  return have ? esp_timer_get_time() - latest_us : -1;
 }
 
 bool hosted_avb_clock_link_latest(hosted_avb_clock_pair_t *pair) {

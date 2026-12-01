@@ -72,7 +72,7 @@ component is linked in.
 | `0x50545001` | `HOSTED_AVB_MSG_SET_VENDOR_IE_REQ` | host → coprocessor | 4-byte header + full `vendor_ie_data_t` buffer |
 | `0x50545002` | `HOSTED_AVB_MSG_SET_VENDOR_IE_ACK` | coprocessor → host | `int32_t esp_err_t` |
 | `0x50545003` | `HOSTED_AVB_MSG_ASSOCIATIONS_REQ` | host → coprocessor | `uint8_t` version |
-| `0x50545004` | `HOSTED_AVB_MSG_ASSOCIATIONS` | coprocessor → host | `hosted_avb_associations_t` |
+| `0x50545004` | `HOSTED_AVB_MSG_ASSOCIATIONS` | coprocessor → host | `hosted_avb_associations_t`, or `hosted_avb_associations_v2_t` to a host that asks for version 2 |
 | `0x50545005` | `HOSTED_AVB_MSG_CONFIG_11B_RATE_REQ` | host → coprocessor | `hosted_avb_config_11b_rate_t` |
 | `0x50545006` | `HOSTED_AVB_MSG_CONFIG_11B_RATE_ACK` | coprocessor → host | `int32_t esp_err_t` |
 | `0x50545007` | `HOSTED_AVB_MSG_CLOCK_LINK_ARM` | host → coprocessor | `hosted_avb_clock_link_arm_t` |
@@ -96,6 +96,17 @@ it `esp_ptp` goes by the host's own association events. Other
 coprocessor components can follow the same list through the weak
 `hosted_avb_associations_changed` and `hosted_avb_associations_forwarded`
 hooks.
+
+The request's version byte is the newest report the host reads. A host
+that asks for version 2 gets `hosted_avb_associations_v2_t`: the same
+report, then a flags byte per station in `macs[]` order. `LISTED` says
+the radio's station list had the station, and `FTM_INITIATOR` is the FTM
+Initiator bit of its Extended Capabilities. 802.1AS-2020 clause 12 times
+a station with FTM that the station starts, so a station without it
+cannot be served. The bit is in `wifi_sta_info_t` only on an IDF with
+Espressif's FTM time-sync patch; the build finds the field and, without
+it, sends the flags as 0. A host that asks for version 1, or sends no
+version, keeps getting version 1.
 
 `CONFIG_11B_RATE_REQ` calls `esp_wifi_config_11b_rate()` on the
 coprocessor, which esp-hosted does not forward. With 802.11b off, an

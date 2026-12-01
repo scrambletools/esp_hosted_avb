@@ -258,15 +258,52 @@ uint32_t hosted_avb_radio_boot(void) {
   return radio_boot;
 }
 
+/* The report version the host last asked for; version 1 until it asks. */
+static atomic_uint s_host_associations_version =
+    HOSTED_AVB_ASSOCIATIONS_VERSION;
+
+/* Reads each reported station's capabilities from the radio's station
+ * list. Only the reply task calls it, so the list can be static. */
+static void read_station_flags(const hosted_avb_associations_t *report,
+                               uint8_t station_flags[]) {
+#if HOSTED_AVB_STA_FTM_INITIATOR
+  static wifi_sta_list_t stations;
+  if (esp_wifi_ap_get_sta_list(&stations) != ESP_OK) {
+    return;
+  }
+  for (unsigned i = 0; i < report->count; i++) {
+    for (int j = 0; j < stations.num; j++) {
+      if (memcmp(stations.sta[j].mac, report->macs[i], 6) == 0) {
+        station_flags[i] = HOSTED_AVB_STATION_LISTED |
+                           (stations.sta[j].ftm_initiator
+                                ? HOSTED_AVB_STATION_FTM_INITIATOR
+                                : 0);
+        break;
+      }
+    }
+  }
+#else
+  /* This IDF's wifi_sta_info_t has no FTM Initiator bit: nothing listed. */
+  (void)report;
+  (void)station_flags;
+#endif
+}
+
 static void send_associations(void) {
   (void)hosted_avb_radio_boot();
-  hosted_avb_associations_t snapshot;
+  hosted_avb_associations_v2_t snapshot = {0};
   portENTER_CRITICAL(&s_associations_lock);
-  snapshot = s_associations;
+  snapshot.report = s_associations;
   portEXIT_CRITICAL(&s_associations_lock);
+  size_t length = sizeof(snapshot.report);
+  if (atomic_load(&s_host_associations_version) >=
+      HOSTED_AVB_ASSOCIATIONS_VERSION_STATIONS) {
+    snapshot.report.version = HOSTED_AVB_ASSOCIATIONS_VERSION_STATIONS;
+    read_station_flags(&snapshot.report, snapshot.station_flags);
+    length = sizeof(snapshot);
+  }
   esp_err_t r = hosted_avb_peer_send(HOSTED_AVB_MSG_ASSOCIATIONS,
-                                     (const uint8_t *)&snapshot,
-                                     sizeof(snapshot));
+                                     (const uint8_t *)&snapshot, length);
   if (r != ESP_OK) {
     ESP_LOGW(TAG, "ASSOCIATIONS send failed: %s", esp_err_to_name(r));
   }
@@ -333,9 +370,14 @@ static void associations_request_callback(uint32_t msg_id,
                                           const uint8_t *data,
                                           size_t data_len, void *user) {
   (void)msg_id;
-  (void)data;
-  (void)data_len;
   (void)user;
+  /* The request carries the newest report version the host reads. */
+  if (data != NULL && data_len >= 1 && data[0] >= 1) {
+    unsigned version = data[0] < HOSTED_AVB_ASSOCIATIONS_VERSION_STATIONS
+                           ? data[0]
+                           : HOSTED_AVB_ASSOCIATIONS_VERSION_STATIONS;
+    atomic_store(&s_host_associations_version, version);
+  }
   queue_associations();
 }
 

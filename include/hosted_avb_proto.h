@@ -111,6 +111,24 @@ typedef struct __attribute__((packed)) {
   uint8_t macs[HOSTED_AVB_ASSOCIATIONS_MAX][6];
 } hosted_avb_associations_t;
 
+/* Version 2 appends a flags byte per station, in macs[] order. The
+ * coprocessor sends it only to a host whose ASSOCIATIONS_REQ carried
+ * version 2 or later, so a host that asks for version 1 keeps the
+ * layout it checks by size. A host takes a longer report of version 2
+ * or later and reads the part it knows. LISTED says the radio's station
+ * list had the station when the report was made, so its other bits were
+ * read; without it, as from an IDF whose wifi_sta_info_t has no FTM
+ * Initiator bit, nothing is known about the station. FTM_INITIATOR is
+ * the FTM Initiator bit of the station's Extended Capabilities. */
+#define HOSTED_AVB_ASSOCIATIONS_VERSION_STATIONS 2
+#define HOSTED_AVB_STATION_FTM_INITIATOR         0x01
+#define HOSTED_AVB_STATION_LISTED                0x80
+
+typedef struct __attribute__((packed)) {
+  hosted_avb_associations_t report;
+  uint8_t station_flags[HOSTED_AVB_ASSOCIATIONS_MAX];
+} hosted_avb_associations_v2_t;
+
 /* Clock link (CONFIG_HOSTED_AVB_CLOCK_LINK): the host arms the
  * coprocessor for edge `sequence` (ARM), the coprocessor answers whether
  * it armed (ARM_ACK), the host pulses the link, and the coprocessor sends

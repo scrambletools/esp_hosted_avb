@@ -43,6 +43,20 @@ if(srcs AND NOT CMAKE_BUILD_EARLY_EXPANSION)
   endif()
 endif()
 
+# wifi_sta_info_t carries the station's FTM Initiator bit only on an IDF
+# with Espressif's FTM time-sync patch; the ASSOCIATIONS report reads it
+# where the field is there.
+if(CONFIG_HOSTED_AVB_BUILD_COPROCESSOR_HANDLER AND NOT CMAKE_BUILD_EARLY_EXPANSION)
+  idf_build_get_property(hosted_avb_idf_path IDF_PATH)
+  file(READ "${hosted_avb_idf_path}/components/esp_wifi/include/esp_wifi_types_generic.h"
+       hosted_avb_wifi_types)
+  string(REGEX MATCH "ftm_initiator *: *1;[^}]*} *wifi_sta_info_t;"
+         hosted_avb_sta_ftm_initiator "${hosted_avb_wifi_types}")
+  if(hosted_avb_sta_ftm_initiator)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE HOSTED_AVB_STA_FTM_INITIATOR=1)
+  endif()
+endif()
+
 # The clock link brackets register reads between two latches of its
 # timer under the timer driver's own lock; this file, built into the
 # GPTimer driver's library, can reach the driver's private handle.
